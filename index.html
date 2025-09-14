@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kaleidoscope Mandala — two‑mirror wedge simulator</title>
+<style>
+  :root{
+    --bg:#0b0b0b; --panel:#121212; --ink:#eaeaea; --muted:#9aa0a6; --accent:#4f8cff;
+    --input:#1a1a1a; --border:#262626; --good:#1bb74f; --warn:#ef5350;
+  }
+  *{box-sizing:border-box}
+  html, body {height:100%; margin:0; background:var(--bg); color:var(--ink); font:14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, Inter, sans-serif}
+  #wrap {display:grid; grid-template-columns: 1fr min(370px, 34vw); grid-template-rows: 100%; height:100%;}
+  #stage {position:relative; overflow:hidden; background:#000;}
+  canvas {display:block; width:100%; height:100%;}
+  #ui {background:linear-gradient(180deg, #101010, #0b0b0b); border-left:1px solid var(--border); padding:14px 14px 80px; overflow:auto}
+  h1{font-size:16px; font-weight:700; margin:0 0 10px}
+  .row {display:grid; grid-template-columns: 1fr 90px; gap:8px; align-items:center; margin:8px 0}
+  .row label {font-size:12px; color:var(--muted)}
+  .row input[type="range"]{width:100%}
+  input[type="range"]{accent-color:var(--accent)}
+  input[type="number"], select, input[type="text"]{
+    width:100%; background:var(--input); border:1px solid var(--border); color:var(--ink);
+    padding:6px 8px; border-radius:8px; outline:none;
+  }
+  .two {display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .btns {position:sticky; bottom:0; padding-top:10px; background:linear-gradient(180deg, transparent, rgba(0,0,0,.6) 30%, #000 80%); margin-top:14px}
+  button{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    border:1px solid var(--border); background:#151515; color:var(--ink); padding:8px 10px; border-radius:10px; cursor:pointer;
+  }
+  button.primary{background:var(--accent); border-color:#4079db; color:white; font-weight:600}
+  .subtle{color:var(--muted); font-size:12px; margin:6px 0 3px}
+  .small{font-size:12px; color:var(--muted)}
+  .sep{height:1px; background:var(--border); margin:10px 0}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .switch{display:flex; align-items:center; gap:8px}
+  .switch input{transform:translateY(2px)}
+  .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:12px}
+  .hint{color:#bdbdbd; font-size:12px}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage"><canvas id="canvas"></canvas></div>
+
+  <aside id="ui">
+    <h1>Mandala Controls</h1>
+
+    <div class="row">
+      <label>Preset</label>
+      <select id="preset">
+        <option value="none" selected>— None —</option>
+        <option value="electric_bloom">Electric Bloom</option>
+        <option value="fire_burst">Fire Burst</option>
+        <option value="ice_calm">Icy Calm</option>
+        <option value="pastel_petals">Pastel Petals</option>
+        <option value="mono_minimal">Mono Minimal</option>
+      </select>
+    </div>
+
+    <div class="row">
+      <label>Slice count (S)</label>
+      <input id="slices" type="range" min="6" max="96" value="36" />
+      <div class="small">θ = 360°/S</div>
+    </div>
+
+    <div class="switch">
+      <input id="mirrorAlt" type="checkbox" checked />
+      <label for="mirrorAlt">Alternate mirror (dihedral)</label>
+    </div>
+
+    <div class="sep"></div>
+
+    <div class="row">
+      <label>Outer ring thickness</label>
+      <input id="ringThick" type="range" min="0" max="60" value="14"/>
+    </div>
+    <div class="row">
+      <label>Inner hole radius</label>
+      <input id="innerHole" type="range" min="0" max="140" value="18"/>
+    </div>
+    <div class="row">
+      <label>Seam (spoke) width</label>
+      <input id="seamW" type="range" min="0" max="12" value="2"/>
+    </div>
+    <div class="row">
+      <label>Extra concentric rings</label>
+      <input id="rings" type="range" min="0" max="12" value="3"/>
+    </div>
+
+    <div class="sep"></div>
+
+    <div class="two">
+      <div class="row"><label>Pieces</label><input id="pieces" type="range" min="10" max="400" value="140"/></div>
+      <div class="row"><label>Min gap</label><input id="gap" type="range" min="0" max="30" value="6"/></div>
+    </div>
+
+    <div class="two">
+      <div class="row"><label>Min size</label><input id="minSize" type="range" min="2" max="40" value="6"/></div>
+      <div class="row"><label>Max size</label><input id="maxSize" type="range" min="8" max="80" value="20"/></div>
+    </div>
+
+    <div class="row">
+      <label>Shapes</label>
+      <select id="shapeMode">
+        <option value="mix" selected>Mix: circles + shards</option>
+        <option value="circles">Circles only</option>
+        <option value="polys">Shards / polygons</option>
+      </select>
+    </div>
+
+    <div class="row">
+      <label>Palette</label>
+      <select id="palette">
+        <option value="electric" selected>Electric (red/blue/violet)</option>
+        <option value="fire">Fire</option>
+        <option value="ice">Ice</option>
+        <option value="pastel">Pastel</option>
+        <option value="rainbow">Rainbow</option>
+        <option value="mono">Monochrome</option>
+        <option value="custom">Custom (CSV ↓)</option>
+      </select>
+    </div>
+    <div class="row">
+      <label class="mono">Custom colors (#hex, comma‑sep)</label>
+      <input id="customColors" type="text" value="#e91e63,#9c27b0,#2196f3,#00bcd4,#f44336"/>
+    </div>
+
+    <div class="two">
+      <div class="row"><label>Hue shift (°)</label><input id="hueShift" type="range" min="-180" max="180" value="0"/></div>
+      <div class="row"><label>Saturation (%)</label><input id="sat" type="range" min="0" max="200" value="100"/></div>
+    </div>
+    <div class="row"><label>Brightness (%)</label><input id="light" type="range" min="0" max="200" value="100"/></div>
+
+    <div class="sep"></div>
+
+    <div class="switch">
+      <input id="animate" type="checkbox" />
+      <label for="animate">Animate pieces (oil drift)</label>
+    </div>
+    <div class="switch">
+      <input id="seedLock" type="checkbox" />
+      <label for="seedLock">Lock seed on randomize</label>
+    </div>
+
+    <div class="sep"></div>
+    <div class="subtle">Layers</div>
+
+    <div class="row"><label>Layer 1</label><div class="small">Primary</div></div>
+    <div class="switch"><input id="layer1Enabled" type="checkbox" checked/><label for="layer1Enabled">Enabled</label></div>
+    <div class="two">
+      <div class="row"><label>Opacity (%)</label><input id="layer1Opacity" type="range" min="0" max="100" value="100"/></div>
+      <div class="row"><label>Blend</label>
+        <select id="layer1Blend">
+          <option value="source-over" selected>Normal</option>
+          <option value="screen">Screen</option>
+          <option value="multiply">Multiply</option>
+          <option value="overlay">Overlay</option>
+          <option value="lighten">Lighten</option>
+          <option value="darken">Darken</option>
+        </select></div>
+    </div>
+    <div class="two">
+      <div class="row"><label>Pieces</label><input id="layer1Pieces" type="range" min="10" max="400"/></div>
+      <div class="row"><label>Shape</label>
+        <select id="layer1Shape">
+          <option value="inherit" selected>Inherit</option>
+          <option value="mix">Mix</option>
+          <option value="circles">Circles</option>
+          <option value="polys">Shards</option>
+        </select></div>
+    </div>
+    <div class="row"><label>Palette</label>
+      <select id="layer1Palette">
+        <option value="inherit" selected>Inherit (global)</option>
+        <option value="electric">Electric</option>
+        <option value="fire">Fire</option>
+        <option value="ice">Ice</option>
+        <option value="pastel">Pastel</option>
+        <option value="rainbow">Rainbow</option>
+        <option value="mono">Monochrome</option>
+        <option value="custom">Custom</option>
+      </select></div>
+
+    <div class="sep"></div>
+    <div class="row"><label>Layer 2</label><div class="small">Secondary</div></div>
+    <div class="switch"><input id="layer2Enabled" type="checkbox"/><label for="layer2Enabled">Enabled</label></div>
+    <div class="two">
+      <div class="row"><label>Opacity (%)</label><input id="layer2Opacity" type="range" min="0" max="100" value="80"/></div>
+      <div class="row"><label>Blend</label>
+        <select id="layer2Blend">
+          <option value="source-over">Normal</option>
+          <option value="screen" selected>Screen</option>
+          <option value="multiply">Multiply</option>
+          <option value="overlay">Overlay</option>
+          <option value="lighten">Lighten</option>
+          <option value="darken">Darken</option>
+        </select></div>
+    </div>
+    <div class="two">
+      <div class="row"><label>Pieces</label><input id="layer2Pieces" type="range" min="10" max="400"/></div>
+      <div class="row"><label>Shape</label>
+        <select id="layer2Shape">
+          <option value="inherit" selected>Inherit</option>
+          <option value="mix">Mix</option>
+          <option value="circles">Circles</option>
+          <option value="polys">Shards</option>
+        </select></div>
+    </div>
+    <div class="row"><label>Palette</label>
+      <select id="layer2Palette">
+        <option value="inherit" selected>Inherit (global)</option>
+        <option value="electric">Electric</option>
+        <option value="fire">Fire</option>
+        <option value="ice">Ice</option>
+        <option value="pastel">Pastel</option>
+        <option value="rainbow">Rainbow</option>
+        <option value="mono">Monochrome</option>
+        <option value="custom">Custom</option>
+      </select></div>
+
+    <div class="sep"></div>
+    <div class="row"><label>Layer 3</label><div class="small">Accent</div></div>
+    <div class="switch"><input id="layer3Enabled" type="checkbox"/><label for="layer3Enabled">Enabled</label></div>
+    <div class="two">
+      <div class="row"><label>Opacity (%)</label><input id="layer3Opacity" type="range" min="0" max="100" value="60"/></div>
+      <div class="row"><label>Blend</label>
+        <select id="layer3Blend">
+          <option value="source-over">Normal</option>
+          <option value="screen">Screen</option>
+          <option value="multiply" selected>Multiply</option>
+          <option value="overlay">Overlay</option>
+          <option value="lighten">Lighten</option>
+          <option value="darken">Darken</option>
+        </select></div>
+    </div>
+    <div class="two">
+      <div class="row"><label>Pieces</label><input id="layer3Pieces" type="range" min="10" max="400"/></div>
+      <div class="row"><label>Shape</label>
+        <select id="layer3Shape">
+          <option value="inherit" selected>Inherit</option>
+          <option value="mix">Mix</option>
+          <option value="circles">Circles</option>
+          <option value="polys">Shards</option>
+        </select></div>
+    </div>
+    <div class="row"><label>Palette</label>
+      <select id="layer3Palette">
+        <option value="inherit" selected>Inherit (global)</option>
+        <option value="electric">Electric</option>
+        <option value="fire">Fire</option>
+        <option value="ice">Ice</option>
+        <option value="pastel">Pastel</option>
+        <option value="rainbow">Rainbow</option>
+        <option value="mono">Monochrome</option>
+        <option value="custom">Custom</option>
+      </select></div>
+    <div class="row">
+      <label>Rotation speed (°/s)</label>
+      <input id="rotSpeed" type="range" min="-60" max="60" value="10"/>
+    </div>
+    <div class="row">
+      <label>Drift intensity</label>
+      <input id="drift" type="range" min="0" max="100" value="25"/>
+    </div>
+
+    <div class="btns">
+      <div class="grid2">
+        <button id="reseed">Randomize</button>
+        <button id="rebuild">Rebuild</button>
+      </div>
+      <div style="margin-top:8px">
+        <button id="save" class="primary">Save PNG</button>
+      </div>
+      <div class="hint" style="margin-top:6px">Tip: “Rebuild” keeps your settings but regenerates the pieces; “Randomize” tweaks settings too.</div>
+    </div>
+  </aside>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
