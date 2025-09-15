@@ -2,7 +2,11 @@
 const SHARE_KEYS = [
   'seed','slices','mirror','ringThick','innerHole','seamW','rings',
   'pieceCount','minSize','maxSize','minGap','shapeMode','paletteName',
-  'customColors','animate','rotSpeed','drift','seedLock'
+  'customColors','animate','rotSpeed','drift','seedLock',
+  // creative extensions
+  'symMode','skip','slicePeriod','sliceScaleAmp','sliceOpacityAmp','sliceHueAmp',
+  'sampler','wedgeClip','spiralScale','spiralRotate',
+  'innerReps','innerScale','innerRotate','innerOpacity'
 ];
 
 function toParams(state) {
@@ -47,6 +51,21 @@ function fromParams(p) {
   }
   assignIf('drift', num('drift'));
   assignIf('seedLock', p.has('seedLock') ? p.get('seedLock') === '1' : undefined);
+  // creative extensions
+  assignIf('symMode', str('symMode'));
+  assignIf('skip', num('skip')|0);
+  assignIf('slicePeriod', num('slicePeriod')|0);
+  assignIf('sliceScaleAmp', num('sliceScaleAmp'));
+  assignIf('sliceOpacityAmp', num('sliceOpacityAmp'));
+  assignIf('sliceHueAmp', num('sliceHueAmp'));
+  assignIf('sampler', str('sampler'));
+  assignIf('wedgeClip', str('wedgeClip'));
+  assignIf('spiralScale', num('spiralScale'));
+  assignIf('spiralRotate', num('spiralRotate'));
+  assignIf('innerReps', num('innerReps')|0);
+  assignIf('innerScale', num('innerScale'));
+  assignIf('innerRotate', num('innerRotate'));
+  assignIf('innerOpacity', num('innerOpacity'));
 
   return obj;
 }

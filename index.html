@@ -57,6 +57,10 @@
         <option value="ice_calm">Icy Calm</option>
         <option value="pastel_petals">Pastel Petals</option>
         <option value="mono_minimal">Mono Minimal</option>
+        <option value="spiral_galaxy">Spiral Galaxy</option>
+        <option value="tri_shards">Triangle Shards</option>
+        <option value="tri_group_eq">Tri Group — Equilateral</option>
+        <option value="tri_group_iso">Tri Group — Isosceles</option>
       </select>
     </div>
 
@@ -64,6 +68,28 @@
       <label>Slice count (S)</label>
       <input id="slices" type="range" min="6" max="96" value="36" />
       <div class="small">θ = 360°/S</div>
+    </div>
+
+    <div class="row">
+      <label>Symmetry</label>
+      <select id="symMode">
+        <option value="dihedral" selected>Dihedral (alternate mirror)</option>
+        <option value="cyclic">Cyclic (no mirror)</option>
+        <option value="star">Star skip (n/m)</option>
+      </select>
+    </div>
+    <div class="two">
+      <div class="row"><label>Skip m</label><input id="skip" type="number" min="1" max="96" value="1"/></div>
+      <div class="row"><label>Period P</label><input id="slicePeriod" type="number" min="1" max="96" value="6"/></div>
+    </div>
+    <div class="two">
+      <div class="row"><label>Slice scale amp (%)</label><input id="sliceScaleAmp" type="range" min="-50" max="50" value="0"/></div>
+      <div class="row"><label>Slice opacity amp (%)</label><input id="sliceOpacityAmp" type="range" min="0" max="50" value="0"/></div>
+    </div>
+    <div class="row"><label>Slice hue amp (°)</label><input id="sliceHueAmp" type="range" min="-180" max="180" value="0"/></div>
+    <div class="two">
+      <div class="row"><label>Spiral scale (%/slice)</label><input id="spiralScale" type="range" min="-10" max="10" value="0"/></div>
+      <div class="row"><label>Spiral rotate (°/slice)</label><input id="spiralRotate" type="range" min="-30" max="30" value="0"/></div>
     </div>
 
     <div class="switch">
@@ -103,11 +129,24 @@
     </div>
 
     <div class="row">
+      <label>Sampler</label>
+      <select id="sampler">
+        <option value="uniform" selected>Uniform (rejection)</option>
+        <option value="poisson">Poisson-disc</option>
+        <option value="grid">Grid-perturbed</option>
+        <option value="spiral">Spiral</option>
+      </select>
+    </div>
+
+    <div class="row">
       <label>Shapes</label>
       <select id="shapeMode">
         <option value="mix" selected>Mix: circles + shards</option>
+        <option value="mix+">Mix+: add stars & petals</option>
         <option value="circles">Circles only</option>
         <option value="polys">Shards / polygons</option>
+        <option value="stars">Stars</option>
+        <option value="petals">Petals</option>
       </select>
     </div>
 
@@ -128,6 +167,17 @@
       <input id="customColors" type="text" value="#e91e63,#9c27b0,#2196f3,#00bcd4,#f44336"/>
     </div>
 
+    <div class="sep"></div>
+    <div class="subtle">Inner repeats (within sector)</div>
+    <div class="two">
+      <div class="row"><label>Repeat count</label><input id="innerReps" type="range" min="0" max="8" value="0"/></div>
+      <div class="row"><label>Scale (%/step)</label><input id="innerScale" type="range" min="-60" max="20" value="-25"/></div>
+    </div>
+    <div class="two">
+      <div class="row"><label>Rotate (°/step)</label><input id="innerRotate" type="range" min="-30" max="30" value="0"/></div>
+      <div class="row"><label>Opacity (%/step)</label><input id="innerOpacity" type="range" min="-50" max="50" value="0"/></div>
+    </div>
+
     <div class="two">
       <div class="row"><label>Hue shift (°)</label><input id="hueShift" type="range" min="-180" max="180" value="0"/></div>
       <div class="row"><label>Saturation (%)</label><input id="sat" type="range" min="0" max="200" value="100"/></div>
@@ -146,117 +196,13 @@
     </div>
 
     <div class="sep"></div>
-    <div class="subtle">Layers</div>
-
-    <div class="row"><label>Layer 1</label><div class="small">Primary</div></div>
-    <div class="switch"><input id="layer1Enabled" type="checkbox" checked/><label for="layer1Enabled">Enabled</label></div>
-    <div class="two">
-      <div class="row"><label>Opacity (%)</label><input id="layer1Opacity" type="range" min="0" max="100" value="100"/></div>
-      <div class="row"><label>Blend</label>
-        <select id="layer1Blend">
-          <option value="source-over" selected>Normal</option>
-          <option value="screen">Screen</option>
-          <option value="multiply">Multiply</option>
-          <option value="overlay">Overlay</option>
-          <option value="lighten">Lighten</option>
-          <option value="darken">Darken</option>
-        </select></div>
+    <div class="row">
+      <label>Wedge clip</label>
+      <select id="wedgeClip">
+        <option value="sector" selected>Sector (arc)</option>
+        <option value="triangle">Triangle</option>
+      </select>
     </div>
-    <div class="two">
-      <div class="row"><label>Pieces</label><input id="layer1Pieces" type="range" min="10" max="400"/></div>
-      <div class="row"><label>Shape</label>
-        <select id="layer1Shape">
-          <option value="inherit" selected>Inherit</option>
-          <option value="mix">Mix</option>
-          <option value="circles">Circles</option>
-          <option value="polys">Shards</option>
-        </select></div>
-    </div>
-    <div class="row"><label>Palette</label>
-      <select id="layer1Palette">
-        <option value="inherit" selected>Inherit (global)</option>
-        <option value="electric">Electric</option>
-        <option value="fire">Fire</option>
-        <option value="ice">Ice</option>
-        <option value="pastel">Pastel</option>
-        <option value="rainbow">Rainbow</option>
-        <option value="mono">Monochrome</option>
-        <option value="custom">Custom</option>
-      </select></div>
-
-    <div class="sep"></div>
-    <div class="row"><label>Layer 2</label><div class="small">Secondary</div></div>
-    <div class="switch"><input id="layer2Enabled" type="checkbox"/><label for="layer2Enabled">Enabled</label></div>
-    <div class="two">
-      <div class="row"><label>Opacity (%)</label><input id="layer2Opacity" type="range" min="0" max="100" value="80"/></div>
-      <div class="row"><label>Blend</label>
-        <select id="layer2Blend">
-          <option value="source-over">Normal</option>
-          <option value="screen" selected>Screen</option>
-          <option value="multiply">Multiply</option>
-          <option value="overlay">Overlay</option>
-          <option value="lighten">Lighten</option>
-          <option value="darken">Darken</option>
-        </select></div>
-    </div>
-    <div class="two">
-      <div class="row"><label>Pieces</label><input id="layer2Pieces" type="range" min="10" max="400"/></div>
-      <div class="row"><label>Shape</label>
-        <select id="layer2Shape">
-          <option value="inherit" selected>Inherit</option>
-          <option value="mix">Mix</option>
-          <option value="circles">Circles</option>
-          <option value="polys">Shards</option>
-        </select></div>
-    </div>
-    <div class="row"><label>Palette</label>
-      <select id="layer2Palette">
-        <option value="inherit" selected>Inherit (global)</option>
-        <option value="electric">Electric</option>
-        <option value="fire">Fire</option>
-        <option value="ice">Ice</option>
-        <option value="pastel">Pastel</option>
-        <option value="rainbow">Rainbow</option>
-        <option value="mono">Monochrome</option>
-        <option value="custom">Custom</option>
-      </select></div>
-
-    <div class="sep"></div>
-    <div class="row"><label>Layer 3</label><div class="small">Accent</div></div>
-    <div class="switch"><input id="layer3Enabled" type="checkbox"/><label for="layer3Enabled">Enabled</label></div>
-    <div class="two">
-      <div class="row"><label>Opacity (%)</label><input id="layer3Opacity" type="range" min="0" max="100" value="60"/></div>
-      <div class="row"><label>Blend</label>
-        <select id="layer3Blend">
-          <option value="source-over">Normal</option>
-          <option value="screen">Screen</option>
-          <option value="multiply" selected>Multiply</option>
-          <option value="overlay">Overlay</option>
-          <option value="lighten">Lighten</option>
-          <option value="darken">Darken</option>
-        </select></div>
-    </div>
-    <div class="two">
-      <div class="row"><label>Pieces</label><input id="layer3Pieces" type="range" min="10" max="400"/></div>
-      <div class="row"><label>Shape</label>
-        <select id="layer3Shape">
-          <option value="inherit" selected>Inherit</option>
-          <option value="mix">Mix</option>
-          <option value="circles">Circles</option>
-          <option value="polys">Shards</option>
-        </select></div>
-    </div>
-    <div class="row"><label>Palette</label>
-      <select id="layer3Palette">
-        <option value="inherit" selected>Inherit (global)</option>
-        <option value="electric">Electric</option>
-        <option value="fire">Fire</option>
-        <option value="ice">Ice</option>
-        <option value="pastel">Pastel</option>
-        <option value="rainbow">Rainbow</option>
-        <option value="mono">Monochrome</option>
-        <option value="custom">Custom</option>
-      </select></div>
     <div class="row">
       <label>Rotation speed (°/s)</label>
       <input id="rotSpeed" type="range" min="-60" max="60" value="10"/>

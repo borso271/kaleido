@@ -50,6 +50,48 @@ export const PRESETS = {
       shapeMode: 'circles', paletteName: 'mono', animate: false,
       rotSpeed: -6 * Math.PI/180, drift: 10
     }
+  },
+  spiral_galaxy: {
+    label: 'Spiral Galaxy',
+    values: {
+      slices: 40, mirror: false, symMode: 'spiral',
+      spiralScale: 1.2, spiralRotate: 4,
+      rings: 0, seamW: 1, ringThick: 0, innerHole: 8,
+      pieceCount: 160, minSize: 5, maxSize: 18, minGap: 5,
+      shapeMode: 'mix+', sampler: 'spiral', paletteName: 'rainbow', animate: true,
+      rotSpeed: 5 * Math.PI/180, drift: 20
+    }
+  },
+  tri_shards: {
+    label: 'Triangle Shards',
+    values: {
+      slices: 24, mirror: true, symMode: 'dihedral', wedgeClip: 'triangle',
+      rings: 2, seamW: 2, ringThick: 10, innerHole: 14,
+      pieceCount: 180, minSize: 6, maxSize: 22, minGap: 6,
+      shapeMode: 'polys', sampler: 'poisson', paletteName: 'electric', animate: false,
+      rotSpeed: 0, drift: 10
+    }
+  }
+  ,
+  tri_group_eq: {
+    label: 'Tri Group — Equilateral',
+    values: {
+      slices: 12, mirror: true, symMode: 'dihedral', wedgeClip: 'triangle',
+      rings: 3, seamW: 2, ringThick: 12, innerHole: 12,
+      pieceCount: 150, minSize: 6, maxSize: 22, minGap: 6,
+      shapeMode: 'mix+', sampler: 'poisson', paletteName: 'pastel', animate: false,
+      rotSpeed: 0, drift: 12
+    }
+  },
+  tri_group_iso: {
+    label: 'Tri Group — Isosceles',
+    values: {
+      slices: 18, mirror: true, symMode: 'dihedral', wedgeClip: 'triangle',
+      rings: 2, seamW: 2, ringThick: 10, innerHole: 10,
+      pieceCount: 180, minSize: 5, maxSize: 24, minGap: 5,
+      shapeMode: 'polys', sampler: 'poisson', paletteName: 'electric', animate: false,
+      rotSpeed: 0, drift: 8
+    }
   }
 };
 
@@ -62,4 +104,3 @@ export function applyPreset(name, store) {
   if (!p) return;
   store.set({ ...p.values });
 }
-

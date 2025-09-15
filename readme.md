@@ -1,3 +1,1 @@
-harmyst
-
-borso.org
+Simple Kaleidoscopic App

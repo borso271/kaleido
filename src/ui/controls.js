@@ -4,11 +4,11 @@ export function attachControls(ui, hooks) {
 
   const inputs = [
     'slices','mirrorAlt','ringThick','innerHole','seamW','rings',
-    'pieces','minSize','maxSize','gap','shapeMode','palette','customColors',
+    'pieces','minSize','maxSize','gap','shapeMode','sampler','palette','customColors',
     'animate','rotSpeed','drift','preset','seedLock','hueShift','sat','light',
-    'layer1Enabled','layer1Opacity','layer1Blend','layer1Pieces','layer1Shape','layer1Palette',
-    'layer2Enabled','layer2Opacity','layer2Blend','layer2Pieces','layer2Shape','layer2Palette',
-    'layer3Enabled','layer3Opacity','layer3Blend','layer3Pieces','layer3Shape','layer3Palette'
+    'symMode','skip','slicePeriod','sliceScaleAmp','sliceOpacityAmp','sliceHueAmp','spiralScale','spiralRotate','wedgeClip',
+    'innerReps','innerScale','innerRotate','innerOpacity',
+    // layers removed
   ];
 
   inputs.forEach(id => {

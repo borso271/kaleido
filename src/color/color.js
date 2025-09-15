@@ -57,6 +57,7 @@ export function adjustColorHex(hex, { hueShift = 0, sat = 100, light = 100 } = {
   let h = (hsl.h + hueShift) % 360; if (h < 0) h += 360;
   const s = Math.min(200, Math.max(0, hsl.s * (sat/100)));
   const l = Math.min(200, Math.max(0, hsl.l * (light/100)));
-  const out = hslToRgb(h, s/100, l/100);
+  // hslToRgb expects s and l in 0..100 range
+  const out = hslToRgb(h, s, l);
   return rgbToHex(out.r, out.g, out.b);
 }

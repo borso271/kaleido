@@ -1,7 +1,7 @@
 import { palettes, parseCustomColors } from './palettes.js';
 import { createRng } from './rng.js';
 import { buildChips } from './chips.js';
-import { drawWedge, drawWedgeLayers } from './render/wedge.js';
+import { drawWedge } from './render/wedge.js';
 import { replicate } from './render/replicate.js';
 import { createStore } from './store.js';
 import { attachControls } from './ui/controls.js';
@@ -19,6 +19,30 @@ export function startApp() {
   // Offscreen wedge canvas
   const wedge = document.createElement('canvas');
   const wctx = wedge.getContext('2d');
+
+  // Debug overlay
+  const dbg = document.createElement('div');
+  Object.assign(dbg.style, {
+    position: 'fixed', top: '6px', left: '6px', padding: '6px 8px',
+    background: 'rgba(0,0,0,0.6)', color: '#9aa0a6', border: '1px solid #262626',
+    borderRadius: '6px', font: '12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+    zIndex: 9999
+  });
+  dbg.id = 'debug';
+  document.body.appendChild(dbg);
+  let lastChipCount = -1;
+  function updateDebug(where = ''){
+    const total = (state.chips?.length || 0);
+    dbg.textContent = `dbg ${where} • chips:${total} R:${state.radius} θ:${(state.theta*180/Math.PI).toFixed(1)}°`;
+    if (total !== lastChipCount) {
+      lastChipCount = total;
+      if (total === 0) {
+        console.warn('[mandala] No chips to draw. radius=%d, innerHole=%d, ringThick=%d, minSize=%d, maxSize=%d, gap=%d', state.radius, state.innerHole, state.ringThick, state.minSize, state.maxSize, state.minGap);
+      } else {
+        console.log('[mandala] Chips:', total);
+      }
+    }
+  }
 
   // UI elements
   const ui = {
@@ -43,10 +67,15 @@ export function startApp() {
     hueShift: $('hueShift'),
     sat: $('sat'),
     light: $('light'),
-    // layer controls
-    layer1Enabled: $('layer1Enabled'), layer1Opacity: $('layer1Opacity'), layer1Blend: $('layer1Blend'), layer1Pieces: $('layer1Pieces'), layer1Shape: $('layer1Shape'), layer1Palette: $('layer1Palette'),
-    layer2Enabled: $('layer2Enabled'), layer2Opacity: $('layer2Opacity'), layer2Blend: $('layer2Blend'), layer2Pieces: $('layer2Pieces'), layer2Shape: $('layer2Shape'), layer2Palette: $('layer2Palette'),
-    layer3Enabled: $('layer3Enabled'), layer3Opacity: $('layer3Opacity'), layer3Blend: $('layer3Blend'), layer3Pieces: $('layer3Pieces'), layer3Shape: $('layer3Shape'), layer3Palette: $('layer3Palette'),
+    symMode: $('symMode'),
+    skip: $('skip'),
+    slicePeriod: $('slicePeriod'),
+    sliceScaleAmp: $('sliceScaleAmp'),
+    sliceOpacityAmp: $('sliceOpacityAmp'),
+    sliceHueAmp: $('sliceHueAmp'),
+    spiralScale: $('spiralScale'),
+    spiralRotate: $('spiralRotate'),
+    wedgeClip: $('wedgeClip'),
     reseed: $('reseed'),
     rebuild: $('rebuild'),
     save: $('save'),
@@ -66,6 +95,13 @@ export function startApp() {
     maxSize: +ui.maxSize.value,
     minGap: +ui.gap.value,
     shapeMode: ui.shapeMode.value,
+    sampler: ui.sampler ? ui.sampler.value : 'uniform',
+    symMode: ui.symMode ? ui.symMode.value : 'dihedral',
+    skip: +(ui.skip?.value || 1),
+    slicePeriod: +(ui.slicePeriod?.value || 6),
+    sliceScaleAmp: +(ui.sliceScaleAmp?.value || 0),
+    sliceOpacityAmp: +(ui.sliceOpacityAmp?.value || 0),
+    sliceHueAmp: +(ui.sliceHueAmp?.value || 0),
     paletteName: ui.palette.value,
     customColors: ui.customColors.value,
     animate: ui.animate.checked,
@@ -75,6 +111,19 @@ export function startApp() {
     hueShift: +(ui.hueShift?.value || 0),
     sat: +(ui.sat?.value || 100),
     light: +(ui.light?.value || 100),
+    symMode: ui.symMode ? ui.symMode.value : 'dihedral',
+    skip: +(ui.skip?.value || 1),
+    slicePeriod: +(ui.slicePeriod?.value || 6),
+    sliceScaleAmp: +(ui.sliceScaleAmp?.value || 0),
+    sliceOpacityAmp: +(ui.sliceOpacityAmp?.value || 0),
+    sliceHueAmp: +(ui.sliceHueAmp?.value || 0),
+    spiralScale: +(ui.spiralScale?.value || 0),
+    spiralRotate: +(ui.spiralRotate?.value || 0),
+    wedgeClip: ui.wedgeClip ? ui.wedgeClip.value : 'sector',
+    innerReps: +(ui.innerReps?.value || 0),
+    innerScale: +(ui.innerScale?.value || -25),
+    innerRotate: +(ui.innerRotate?.value || 0),
+    innerOpacity: +(ui.innerOpacity?.value || 0),
     baseRot: 0,
     radius: 0,
     theta: 0,
@@ -84,16 +133,10 @@ export function startApp() {
   const store = createStore(initialState);
   const state = store.get();
 
-  // Initialize layers (3 layers default)
-  if (!state.layers) {
-    state.layers = [
-      { enabled: true,  opacity: 1.0, blend: 'source-over', pieceCount: state.pieceCount, shapeMode: 'inherit', paletteName: 'inherit', chips: [] },
-      { enabled: false, opacity: 0.8, blend: 'screen',      pieceCount: Math.max(20, Math.round(state.pieceCount * 0.7)), shapeMode: 'inherit', paletteName: 'inherit', chips: [] },
-      { enabled: false, opacity: 0.6, blend: 'multiply',    pieceCount: Math.max(15, Math.round(state.pieceCount * 0.5)), shapeMode: 'inherit', paletteName: 'inherit', chips: [] }
-    ];
-  }
+  // Single layer mode: state.chips only
 
   let rnd = createRng(state.seed);
+  let needsWedge = true;
 
   function currentPalette() {
     if (state.paletteName === 'custom') {
@@ -103,16 +146,7 @@ export function startApp() {
     return palettes[state.paletteName] || palettes.electric;
   }
 
-  function paletteForLayer(layer) {
-    const name = layer.paletteName || 'inherit';
-    if (name === 'inherit') return currentPalette();
-    if (name === 'custom') {
-      const list = parseCustomColors(ui.customColors.value);
-      if (list) return list;
-      return palettes.electric;
-    }
-    return palettes[name] || currentPalette();
-  }
+  // No per-layer palette resolver (layers removed)
 
   function syncFromUI() {
     const slices = (+ui.slices.value)|0;
@@ -130,6 +164,13 @@ export function startApp() {
       maxSize,
       minGap: +ui.gap.value,
       shapeMode: ui.shapeMode.value,
+      sampler: ui.sampler ? ui.sampler.value : 'uniform',
+      symMode: ui.symMode ? ui.symMode.value : 'dihedral',
+      skip: +(ui.skip?.value || 1),
+      slicePeriod: +(ui.slicePeriod?.value || 6),
+      sliceScaleAmp: +(ui.sliceScaleAmp?.value || 0),
+      sliceOpacityAmp: +(ui.sliceOpacityAmp?.value || 0),
+      sliceHueAmp: +(ui.sliceHueAmp?.value || 0),
       paletteName: ui.palette.value,
       customColors: ui.customColors.value,
       animate: ui.animate.checked,
@@ -139,25 +180,28 @@ export function startApp() {
       hueShift: +(ui.hueShift?.value || 0),
       sat: +(ui.sat?.value || 100),
       light: +(ui.light?.value || 100),
+      symMode: ui.symMode ? ui.symMode.value : 'dihedral',
+      skip: +(ui.skip?.value || 1),
+      slicePeriod: +(ui.slicePeriod?.value || 6),
+      sliceScaleAmp: +(ui.sliceScaleAmp?.value || 0),
+      sliceOpacityAmp: +(ui.sliceOpacityAmp?.value || 0),
+      sliceHueAmp: +(ui.sliceHueAmp?.value || 0),
+      spiralScale: +(ui.spiralScale?.value || 0),
+      spiralRotate: +(ui.spiralRotate?.value || 0),
+      wedgeClip: ui.wedgeClip ? ui.wedgeClip.value : 'sector',
+      innerReps: +(ui.innerReps?.value || 0),
+      innerScale: +(ui.innerScale?.value || -25),
+      innerRotate: +(ui.innerRotate?.value || 0),
+      innerOpacity: +(ui.innerOpacity?.value || 0),
       theta: TAU / Math.max(1, slices)
     });
   }
 
   function rebuildChips() {
-    // Build chips per layer with derived seeds for determinism
-    state.layers.forEach((layer, idx) => {
-      if (!layer.enabled) { layer.chips = []; return; }
-      const lseed = (state.seed ^ ((idx+1) * 0x9e3779b9)) >>> 0;
-      const lrnd = createRng(lseed);
-      const opts = {
-        pieceCount: layer.pieceCount ?? state.pieceCount,
-        shapeMode: layer.shapeMode && layer.shapeMode !== 'inherit' ? layer.shapeMode : state.shapeMode,
-        minSize: state.minSize,
-        maxSize: state.maxSize,
-        minGap: state.minGap
-      };
-      layer.chips = buildChips(state, paletteForLayer(layer), lrnd, opts);
-    });
+    rnd = createRng(state.seed);
+    state.chips = buildChips(state, currentPalette(), rnd, { samplerMode: state.sampler || 'uniform' });
+    needsWedge = true;
+    updateDebug('rebuild');
   }
 
   function resize() {
@@ -171,8 +215,10 @@ export function startApp() {
     }
     state.radius = Math.floor(Math.min(W, H) * 0.48);
     state.theta = TAU / Math.max(1, state.slices);
-    drawWedgeLayers(wedge, wctx, state, state.layers);
+    needsWedge = true;
+    drawWedge(wedge, wctx, state, state.chips);
     replicate(ctx, canvas, wedge, state);
+    updateDebug('resize');
   }
 
   let last = performance.now();
@@ -186,9 +232,7 @@ export function startApp() {
       const aMin = -state.theta/2 + 0.01;
       const aMax =  state.theta/2 - 0.01;
       const workR = Math.max(10, state.radius - (state.ringThick + 4));
-      for (const layer of state.layers) {
-        if (!layer.enabled) continue;
-        for (const c of layer.chips) {
+      for (const c of state.chips) {
           c.a += c.vA * dt;
           c.r += c.vR * dt;
           c.rot += c.vRot * dt;
@@ -202,12 +246,13 @@ export function startApp() {
           if (c.a > aMax){ c.a = aMax - (c.a - aMax); c.vA = -c.vA; }
           if (c.r < minR){ c.r = minR + (minR - c.r); c.vR = -c.vR; }
           if (c.r > maxR){ c.r = maxR - (c.r - maxR); c.vR = -c.vR; }
-        }
       }
     }
 
-    drawWedgeLayers(wedge, wctx, state, state.layers);
+    if (state.animate) needsWedge = true;
+    if (needsWedge) { drawWedge(wedge, wctx, state, state.chips); needsWedge = false; }
     replicate(ctx, canvas, wedge, state);
+    updateDebug('tick');
     requestAnimationFrame(tick);
   }
 
@@ -223,6 +268,13 @@ export function startApp() {
     ui.maxSize.value = String(state.maxSize);
     ui.gap.value = String(state.minGap);
     ui.shapeMode.value = state.shapeMode;
+    if (ui.sampler) ui.sampler.value = state.sampler || 'uniform';
+    if (ui.symMode) ui.symMode.value = state.symMode || 'dihedral';
+    if (ui.skip) ui.skip.value = String(state.skip||1);
+    if (ui.slicePeriod) ui.slicePeriod.value = String(state.slicePeriod||6);
+    if (ui.sliceScaleAmp) ui.sliceScaleAmp.value = String(state.sliceScaleAmp||0);
+    if (ui.sliceOpacityAmp) ui.sliceOpacityAmp.value = String(state.sliceOpacityAmp||0);
+    if (ui.sliceHueAmp) ui.sliceHueAmp.value = String(state.sliceHueAmp||0);
     ui.palette.value = state.paletteName;
     ui.customColors.value = state.customColors;
     ui.animate.checked = !!state.animate;
@@ -231,31 +283,31 @@ export function startApp() {
     if (ui.hueShift) ui.hueShift.value = String(state.hueShift || 0);
     if (ui.sat) ui.sat.value = String(state.sat || 100);
     if (ui.light) ui.light.value = String(state.light || 100);
-    // Reflect layers
-    const L = state.layers;
-    if (L) {
-      const setVal = (i, key, val) => { const el = ui[`layer${i}${key}`]; if (el) el.value = String(val); };
-      const setChk = (i, key, val) => { const el = ui[`layer${i}${key}`]; if (el) el.checked = !!val; };
-      for (let i=1;i<=Math.min(3, L.length); i++){
-        const layer = L[i-1];
-        setChk(i, 'Enabled', layer.enabled);
-        setVal(i, 'Opacity', Math.round((layer.opacity??1)*100));
-        setVal(i, 'Blend', layer.blend || 'source-over');
-        setVal(i, 'Pieces', layer.pieceCount ?? state.pieceCount);
-        setVal(i, 'Shape', layer.shapeMode || 'inherit');
-        setVal(i, 'Palette', layer.paletteName || 'inherit');
-      }
-    }
+    if (ui.symMode) ui.symMode.value = state.symMode || 'dihedral';
+    if (ui.skip) ui.skip.value = String(state.skip || 1);
+    if (ui.slicePeriod) ui.slicePeriod.value = String(state.slicePeriod || 6);
+    if (ui.sliceScaleAmp) ui.sliceScaleAmp.value = String(state.sliceScaleAmp || 0);
+    if (ui.sliceOpacityAmp) ui.sliceOpacityAmp.value = String(state.sliceOpacityAmp || 0);
+    if (ui.sliceHueAmp) ui.sliceHueAmp.value = String(state.sliceHueAmp || 0);
+    if (ui.spiralScale) ui.spiralScale.value = String(state.spiralScale || 0);
+    if (ui.spiralRotate) ui.spiralRotate.value = String(state.spiralRotate || 0);
+    if (ui.wedgeClip) ui.wedgeClip.value = state.wedgeClip || 'sector';
+    if (ui.innerReps) ui.innerReps.value = String(state.innerReps || 0);
+    if (ui.innerScale) ui.innerScale.value = String(state.innerScale ?? -25);
+    if (ui.innerRotate) ui.innerRotate.value = String(state.innerRotate || 0);
+    if (ui.innerOpacity) ui.innerOpacity.value = String(state.innerOpacity || 0);
   }
 
   function attach() {
     attachControls(ui, {
       onInputChange: (id) => {
         syncFromUI();
-        if (['pieces','minSize','maxSize','gap','shapeMode','palette','customColors'].includes(id)) {
+        if (['pieces','minSize','maxSize','gap','shapeMode','sampler','palette','customColors'].includes(id)) {
           rebuildChips();
+        } else if (['hueShift','sat','light','innerReps','innerScale','innerRotate','innerOpacity','slices','wedgeClip','innerHole'].includes(id)) {
+          needsWedge = true;
         }
-        drawWedgeLayers(wedge, wctx, state, state.layers);
+        if (needsWedge) { drawWedge(wedge, wctx, state, state.chips); needsWedge = false; }
         replicate(ctx, canvas, wedge, state);
       },
       onReseed: () => {
@@ -269,16 +321,26 @@ export function startApp() {
         ui.minSize.value = 4 + (Math.random()*14|0);
         ui.maxSize.value = (+ui.minSize.value) + 10 + (Math.random()*40|0);
         ui.gap.value = Math.random()*12|0;
-        ui.shapeMode.value = ['mix','circles','polys'][Math.random()*3|0];
+        ui.shapeMode.value = ['mix','mix+','circles','polys','stars','petals'][Math.random()*6|0];
         const keys = Object.keys(palettes);
         ui.palette.value = keys[Math.random()*keys.length|0];
+        if (ui.sampler) ui.sampler.value = ['uniform','poisson','grid','spiral'][Math.random()*4|0];
+        if (ui.symMode) ui.symMode.value = ['dihedral','cyclic','star','spiral'][Math.random()*4|0];
+        if (ui.symMode && ui.symMode.value === 'star') ui.skip.value = String(2 + (Math.random()*Math.max(2, (+ui.slices.value/2|0)-2)|0));
+        if (ui.slicePeriod) ui.slicePeriod.value = String(3 + (Math.random()*9|0));
+        if (ui.sliceScaleAmp) ui.sliceScaleAmp.value = String((-20 + Math.random()*40)|0);
+        if (ui.sliceOpacityAmp) ui.sliceOpacityAmp.value = String((Math.random()*30)|0);
+        if (ui.sliceHueAmp) ui.sliceHueAmp.value = String((-90 + Math.random()*180)|0);
+        if (ui.spiralScale) ui.spiralScale.value = String((-3 + Math.random()*6)|0);
+        if (ui.spiralRotate) ui.spiralRotate.value = String((-8 + Math.random()*16)|0);
+        if (ui.wedgeClip) ui.wedgeClip.value = Math.random()<0.25 ? 'triangle' : 'sector';
         ui.rotSpeed.value = (-40 + Math.random()*80).toFixed(0);
         ui.drift.value = (Math.random()*70|0);
-        syncFromUI(); rebuildChips(); drawWedgeLayers(wedge, wctx, state, state.layers); replicate(ctx, canvas, wedge, state);
+        syncFromUI(); rebuildChips(); drawWedge(wedge, wctx, state, state.chips); replicate(ctx, canvas, wedge, state);
       },
       onRebuild: () => {
         if (!state.seedLock) state.seed = (Math.random()*1e9)|0;
-        rebuildChips(); drawWedgeLayers(wedge, wctx, state, state.layers); replicate(ctx, canvas, wedge, state);
+        rebuildChips(); drawWedge(wedge, wctx, state, state.chips); replicate(ctx, canvas, wedge, state);
       },
       onSave: () => {
         const a = document.createElement('a');
@@ -296,55 +358,11 @@ export function startApp() {
         applyPreset(name, store);
         setUIFromState();
         rebuildChips();
-        drawWedgeLayers(wedge, wctx, state, state.layers);
+        drawWedge(wedge, wctx, state, state.chips);
         replicate(ctx, canvas, wedge, state);
       });
     }
-
-    // Layer handlers
-    function rebuildLayer(index) {
-      const layer = state.layers[index];
-      if (!layer.enabled) { layer.chips = []; return; }
-      const lseed = (state.seed ^ ((index+1) * 0x9e3779b9)) >>> 0;
-      const lrnd = createRng(lseed);
-      const opts = {
-        pieceCount: layer.pieceCount ?? state.pieceCount,
-        shapeMode: layer.shapeMode && layer.shapeMode !== 'inherit' ? layer.shapeMode : state.shapeMode,
-        minSize: state.minSize,
-        maxSize: state.maxSize,
-        minGap: state.minGap
-      };
-      layer.chips = buildChips(state, paletteForLayer(layer), lrnd, opts);
-    }
-
-    function updateLayer(index, patch, needsRebuild) {
-      Object.assign(state.layers[index], patch);
-      if (needsRebuild) rebuildLayer(index);
-      drawWedgeLayers(wedge, wctx, state, state.layers);
-      replicate(ctx, canvas, wedge, state);
-    }
-
-    [1,2,3].forEach(i => {
-      const idx = i-1;
-      ui[`layer${i}Enabled`]?.addEventListener('input', () => {
-        updateLayer(idx, { enabled: ui[`layer${i}Enabled`].checked }, true);
-      });
-      ui[`layer${i}Opacity`]?.addEventListener('input', () => {
-        updateLayer(idx, { opacity: (+ui[`layer${i}Opacity`].value)/100 }, false);
-      });
-      ui[`layer${i}Blend`]?.addEventListener('input', () => {
-        updateLayer(idx, { blend: ui[`layer${i}Blend`].value }, false);
-      });
-      ui[`layer${i}Pieces`]?.addEventListener('input', () => {
-        updateLayer(idx, { pieceCount: (+ui[`layer${i}Pieces`].value)|0 }, true);
-      });
-      ui[`layer${i}Shape`]?.addEventListener('input', () => {
-        updateLayer(idx, { shapeMode: ui[`layer${i}Shape`].value }, true);
-      });
-      ui[`layer${i}Palette`]?.addEventListener('input', () => {
-        updateLayer(idx, { paletteName: ui[`layer${i}Palette`].value }, true);
-      });
-    });
+    // Layers removed
   }
 
   function init() {
@@ -354,8 +372,12 @@ export function startApp() {
     syncFromUI();
     window.addEventListener('resize', resize);
     attach();
-    rebuildChips();
+    // Ensure radius/theta are set before generating chips
     resize();
+    rebuildChips();
+    drawWedge(wedge, wctx, state, state.chips);
+    replicate(ctx, canvas, wedge, state);
+    updateDebug('init');
     subscribeShare(store);
     requestAnimationFrame(tick);
   }

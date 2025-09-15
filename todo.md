@@ -1,0 +1,4 @@
+- Check for performance issues. Memory consuming bugs.
+- Add more shapes types.
+- Add outward movement.
+- Add "hexagonal symmetries"
